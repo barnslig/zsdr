@@ -777,6 +777,8 @@ static struct {
 	bool routed;
 	/* The edge that was clean last, tried first. */
 	uint8_t last_edge;
+	/* The error of the last edge search, if it failed: the log has it. */
+	int logged_err;
 	struct zsdr_diag16_mode mode;
 } w4;
 
@@ -1661,6 +1663,17 @@ static void wide4_mode_reset(void)
 	w4.mode = (struct zsdr_diag16_mode){0};
 }
 
+/* A caller that starts again and again gets one line for the same error in a row: each start returns it anyway. */
+static void wide4_log_find_error(int ret)
+{
+	if (w4.logged_err == ret) {
+		LOG_DBG("diag16: again no clean synchronizer edge or level (%d)", ret);
+		return;
+	}
+	w4.logged_err = ret;
+	LOG_ERR("diag16: no clean synchronizer edge or level (%d), logged once until a start finds both", ret);
+}
+
 /* Which edge: tests of their own, before the ring's start, which they leave as they found it. */
 static int wide4_find_edge(struct diag16_run *run)
 {
@@ -1681,9 +1694,10 @@ static int wide4_find_edge(struct diag16_run *run)
 	w4_hold_fn = NULL;
 	w4_hold_user = NULL;
 	if (ret != 0) {
-		LOG_ERR("diag16: no clean synchronizer edge (%d)", ret);
+		wide4_log_find_error(ret);
 		return ret;
 	}
+	w4.logged_err = 0;
 	LOG_INF("diag16: 80 MS/s, sync edge %u%s, lsb %u", run->stats.mode.sync_edge,
 		cfg->force_edge != 0U ? " (forced)" : "", run->stats.mode.lsb);
 	desc_build();

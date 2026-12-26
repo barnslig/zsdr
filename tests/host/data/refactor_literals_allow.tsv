@@ -1109,3 +1109,6 @@ b04fddb1	apps/zsdr-web	", or another round after "	The 80 MS/s restart: the give
 b04fddb1	apps/zsdr-web	" s"	The 80 MS/s restart: the give-up is no longer final (CONFIG_ZSDR_WEB_RX80_RESTART_S)
 b04fddb1	apps/zsdr-web	#include "rx_policy.h"	The restart decision shared with vrt_49_2
 b04fddb1	apps/zsdr-web	""	The 80 MS/s restart: the give-up is no longer final (CONFIG_ZSDR_WEB_RX80_RESTART_S)
+164626ec	lib/zsdr	"diag16: no clean synchronizer edge (%d)"	The same start error is logged once for the refusals in a row, not at every start
+164626ec	lib/zsdr	"diag16: no clean synchronizer edge or level (%d), logged once until a start finds both"	The same start error is logged once for the refusals in a row, not at every start
+164626ec	lib/zsdr	"diag16: again no clean synchronizer edge or level (%d)"	The same start error is logged once for the refusals in a row, not at every start
