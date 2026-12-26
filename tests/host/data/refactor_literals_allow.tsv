@@ -1103,3 +1103,9 @@ c588f058	lib/zsdr	#include <zephyr/sys/dma_ring.h>	ZSDR_DMA_RING_NEXT takes its 
 0a40b5d4	apps/vrt_49_2	", or another round after "	The 80 MS/s restart: the give-up is no longer final (CONFIG_APP_VRT_RX80_RESTART_S)
 0a40b5d4	apps/vrt_49_2	"after "	The 80 MS/s restart: the give-up is no longer final (CONFIG_APP_VRT_RX80_RESTART_S)
 0a40b5d4	apps/vrt_49_2	"changes%s"	The 80 MS/s restart: the give-up is no longer final (CONFIG_APP_VRT_RX80_RESTART_S)
+b04fddb1	apps/zsdr-web	"ring: %u S/s did not start after %u tries (%d): off until a setting changes"	The 80 MS/s restart: the give-up is no longer final (CONFIG_ZSDR_WEB_RX80_RESTART_S)
+b04fddb1	apps/zsdr-web	"ring: %u S/s did not start after %u tries (%d): off until a setting changes%s"	The 80 MS/s restart: the give-up is no longer final (CONFIG_ZSDR_WEB_RX80_RESTART_S)
+b04fddb1	apps/zsdr-web	", or another round after "	The 80 MS/s restart: the give-up is no longer final (CONFIG_ZSDR_WEB_RX80_RESTART_S)
+b04fddb1	apps/zsdr-web	" s"	The 80 MS/s restart: the give-up is no longer final (CONFIG_ZSDR_WEB_RX80_RESTART_S)
+b04fddb1	apps/zsdr-web	#include "rx_policy.h"	The restart decision shared with vrt_49_2
+b04fddb1	apps/zsdr-web	""	The 80 MS/s restart: the give-up is no longer final (CONFIG_ZSDR_WEB_RX80_RESTART_S)

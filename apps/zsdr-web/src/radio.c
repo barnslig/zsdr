@@ -21,6 +21,9 @@
 #include "pack.h"
 #include "radio.h"
 #include "ring.h"
+#ifdef CONFIG_ZSDR_WEB_RX80
+#include "rx_policy.h"
+#endif
 #include "stream.h"
 #include "verify.h"
 
@@ -88,15 +91,24 @@ static struct radio_state run_state;
 static unsigned int run_shift;
 /* the run is an 80 MS/s one: its first nodes wait for the check (verify.h) */
 static bool run_wide;
-/* the generation whose start gave up, and the starts refused in a row */
+/* the generation whose start gave up (0: none) */
 static uint32_t failed_gen;
 #ifdef CONFIG_ZSDR_WEB_RX80
+/* the starts refused in a row, and the last give-up: its result and time */
 static struct vrt_refusals refusals = {.gen = -1};
+static int giveup_ret;
+static int64_t giveup_ms;
+/*
+ * the generation whose give-up is in the log: its later rounds log nothing here until a node comes (0: none); the
+ * library still logs each start that finds no clean edge
+ */
+static uint32_t logged_gen;
 
 /* The run's first node came: the refusals before it are over. */
 static void note_run_flowing(void)
 {
 	vrt_refusals_flowed(&refusals);
+	logged_gen = 0U;
 }
 #else
 static inline void note_run_flowing(void)
@@ -326,9 +338,9 @@ static void configure_wide4(struct zsdr_diag16_cfg *cfg, const struct radio_stat
 }
 
 /*
- * A start of the 80 MS/s ring that gave no node: the wait before the next one (ms), or 0 for "gives up until a setting
- * changes". At about 6 of 90 boots the library finds no clean synchronizer edge (-EIO) up to 7 starts in a row and then
- * finds one: ZSDR_WEB_RX80_TRIES starts in all, as vrt_49_2.
+ * A start of the 80 MS/s ring that gave no node: the wait before the next one (ms), or 0 for "gives up", until the next
+ * round (begin_round_if_due()) or a changed setting. At about 6 of 90 boots the library finds no clean synchronizer edge
+ * (-EIO) up to 7 starts in a row and then finds one: ZSDR_WEB_RX80_TRIES starts in all, as vrt_49_2.
  */
 static uint32_t refused_wide_wait_ms(const struct radio_state *state, int ret)
 {
@@ -336,11 +348,37 @@ static uint32_t refused_wide_wait_ms(const struct radio_state *state, int ret)
 
 	if (vrt_rx80_giveup(ret, refused_run, CONFIG_ZSDR_WEB_RX80_TRIES)) {
 		failed_gen = state->gen;
-		LOG_ERR("ring: %u S/s did not start after %u tries (%d): off until a setting changes", state->rate_sps,
-			refused_run, ret);
+		giveup_ret = ret;
+		giveup_ms = k_uptime_get();
+		if (logged_gen != state->gen) {
+			/* a refusal of the configuration gets no other round, however long the wait */
+			const bool restarts = vrt_rx80_restart_due(ret, INT64_MAX, CONFIG_ZSDR_WEB_RX80_RESTART_S);
+
+			logged_gen = state->gen;
+			LOG_ERR("ring: %u S/s did not start after %u tries (%d): off until a setting changes%s", state->rate_sps,
+				refused_run, ret,
+				restarts ? ", or another round after " STRINGIFY(CONFIG_ZSDR_WEB_RX80_RESTART_S) " s" : "");
+		}
 		return 0U;
 	}
 	return CONFIG_ZSDR_WEB_RX80_RETRY_MS;
+}
+
+/* A start that gave up is not final: after CONFIG_ZSDR_WEB_RX80_RESTART_S the same settings get another round. */
+static void begin_round_if_due(const struct radio_state *state)
+{
+	/* the give-up of older settings must not touch the refusals counted for these */
+	if (state->gen == failed_gen &&
+	    vrt_rx80_restart_due(giveup_ret, k_uptime_get() - giveup_ms, CONFIG_ZSDR_WEB_RX80_RESTART_S)) {
+		failed_gen = 0U;
+		vrt_refusals_flowed(&refusals);
+	}
+}
+
+/* Whether a refusal for these settings goes to the log: not in the rounds after a give-up that is there already. */
+static bool refusal_is_news(const struct radio_state *state)
+{
+	return logged_gen != state->gen;
 }
 
 /* The check found the run wrong: the next start tries the other edge first, and this one counts as refused. */
@@ -374,6 +412,17 @@ static inline uint32_t refused_wide_wait_ms(const struct radio_state *state, int
 	ARG_UNUSED(state);
 	ARG_UNUSED(ret);
 	return 0U;
+}
+
+static inline void begin_round_if_due(const struct radio_state *state)
+{
+	ARG_UNUSED(state);
+}
+
+static inline bool refusal_is_news(const struct radio_state *state)
+{
+	ARG_UNUSED(state);
+	return true;
 }
 
 static inline int apply_verify_verdict(int ret)
@@ -420,9 +469,12 @@ static int run_ring(const struct radio_state *state, bool *flowed)
 /* After a refused start: the log line and the wait before the next one (none when the start gave up). */
 static void wait_after_refusal(const struct radio_state *state, int ret, bool flowed)
 {
+	const bool is_news = refusal_is_news(state);
 	const uint32_t wait_ms = flowed ? NODELESS_RETRY_MS : refused_wait_ms(state, ret);
 
-	LOG_WRN("ring: %u S/s refused (%d)", state->rate_sps, ret);
+	if (is_news) {
+		LOG_WRN("ring: %u S/s refused (%d)", state->rate_sps, ret);
+	}
 	if (wait_ms != 0U) {
 		(void)k_sem_take(&kick, K_MSEC(wait_ms));
 	}
@@ -445,8 +497,9 @@ static void radio_entry(void *p1, void *p2, void *p3)
 
 		k_sem_reset(&kick);
 		radio_get(&state);
+		begin_round_if_due(&state);
 		if (!state.on || state.gen == failed_gen) {
-			/* off, or the start gave up for these settings: nothing changes until a request does */
+			/* off, or the start gave up for these settings: a request or the next round changes that */
 			(void)k_sem_take(&kick, K_MSEC(POLL_MS));
 			continue;
 		}

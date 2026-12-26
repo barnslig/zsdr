@@ -112,13 +112,24 @@ config ZSDR_WEB_RX80_TRIES
 	help
 	  As APP_VRT_RX80_TRIES of apps/vrt_49_2: on some boots the start finds no clean synchronizer edge several
 	  times in a row and then finds one. The radio thread tries this many starts in all, ZSDR_WEB_RX80_RETRY_MS
-	  apart, then waits for a change of a setting.
+	  apart, then gives up. The next round comes after ZSDR_WEB_RX80_RESTART_S seconds, or at once when a setting
+	  changes.
 
 config ZSDR_WEB_RX80_RETRY_MS
 	int "Milliseconds between the starts of the 80 MS/s ring after a refusal"
 	range 0 1000
 	default 100
 	depends on ZSDR_WEB_RX80
+
+config ZSDR_WEB_RX80_RESTART_S
+	int "Seconds after the 80 MS/s ring gave up before it tries another round"
+	range 0 3600
+	default 5
+	depends on ZSDR_WEB_RX80
+	help
+	  As APP_VRT_RX80_RESTART_S of apps/vrt_49_2: a start that gave up (ZSDR_WEB_RX80_TRIES refusals in a row) gets
+	  another round of starts after this time. 0 waits for a change of a setting. A refusal of the configuration
+	  (-EINVAL, -ENOTSUP) is never tried again.
 
 config ZSDR_WEB_RX80_LSB_AGC
 	int "Window of the 4 bit items with the automatic gain: bits [lsb+3:lsb] of the 10"
