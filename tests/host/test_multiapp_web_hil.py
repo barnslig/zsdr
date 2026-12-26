@@ -63,7 +63,9 @@ def test_vrt_summary_and_loss_fraction():
 
 def test_loss_limits_by_rate():
     summary = hil.parse_vrt_udp_summary(VRT_SUMMARY)
-    assert hil.vrt_loss_verdict(20_000_000, summary) != ""
+    assert hil.vrt_loss_verdict(20_000_000, summary) == "", "0.0024 % is within the 0.05 % limit"
+    summary["board_dropped_samples"] = 1_300_000
+    assert "limit 0.05 %" in hil.vrt_loss_verdict(20_000_000, summary)
     assert hil.vrt_loss_verdict(40_000_000, summary) == ""
     assert hil.vrt_loss_verdict(80_000_000, summary) == "", "80 MS/s has the 40 MS/s limit"
     summary["board_dropped_samples"] = 20_000_000

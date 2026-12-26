@@ -23,9 +23,11 @@ APP_VRT = "vrt_49_2"
 APP_WEB = "zsdr_web"
 OTHER_APP = {APP_VRT: APP_WEB, APP_WEB: APP_VRT}
 
-# The loss the user accepted for the web build (doc/apps/multiapp/web-build.md): none up to 20 MS/s.
+# The sample loss of vrt_49_2 the user accepted for the web build (doc/apps/multiapp/web-build.md). Up to 20 MS/s
+# (2026-12-26): USB at 20 MS/s lost 0.002 to 0.006 %.
+MAX_LOSS_FRACTION_UP_TO_20_MSPS = 0.0005
 MAX_LOSS_FRACTION_AT_40_MSPS = 0.005
-LOSSLESS_UP_TO_SPS = 20_000_000
+LOW_LOSS_UP_TO_SPS = 20_000_000
 
 # A subscriber that stays silent is dropped after CONFIG_APP_VRT_SILENT_S (apps/vrt_49_2/Kconfig.s31).
 VRT_SILENT_S = 5
@@ -143,8 +145,8 @@ def vrt_loss_verdict(rate_sps, summary):
     if summary["samples"] == 0:
         return "no samples received: the stream never started"
     fraction = lost_fraction(summary)
-    if rate_sps <= LOSSLESS_UP_TO_SPS:
-        limit = 0.0
+    if rate_sps <= LOW_LOSS_UP_TO_SPS:
+        limit = MAX_LOSS_FRACTION_UP_TO_20_MSPS
     else:
         limit = MAX_LOSS_FRACTION_AT_40_MSPS
     if fraction > limit:

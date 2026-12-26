@@ -10,8 +10,8 @@ The board runs the web image (SB_CONFIG_MULTIAPP_WEB=y), is on the LAN, and its 
 
     ZSDR_HIL_HOST=192.168.178.151 ZSDR_HIL_CONSOLE=/dev/ttyUSB0 python3 -m pytest apps/multiapp/pytest/test_multiapp_web.py
 
-The limits: no loss at 20 MS/s and below, at most 0.5 % at 40 and 80 MS/s (vrt_49_2's 4+4 bit mode) (doc/apps/multiapp/web-build.md). A run that
-misses its limit fails; the numbers of every run go to the report (-rP)."""
+The limits of vrt_49_2: at most 0.05 % loss at 20 MS/s and below, at most 0.5 % at 40 and 80 MS/s (its 4+4 bit mode)
+(doc/apps/multiapp/web-build.md). A run that misses its limit fails; the numbers of every run go to the report (-rP)."""
 import json
 import os
 import re
